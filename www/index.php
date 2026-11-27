@@ -35,16 +35,21 @@ if (isset($_POST['content'])) {
         }
 
         //base64 encoded
-        if (preg_match('#[A-Za-z0-9+/]+=*#', trim($content))) {
+        if (preg_match('#^[A-Za-z0-9+/]+[=]*$#', trim($content))) {
             $content = base64_decode($content);
             echo "<h2>base64</h2>\n";
-            echo '<pre>' . htmlspecialchars($content) . '</pre>';
+            echo 'Length: ' . strlen($content) . " bytes<br/>\n";
+            echo '<pre>' . htmlentities($content, ENT_DISALLOWED) . '</pre><br/>';
         }
 
         //datetime "YYYY-MM-DDTHH:ii:ssZ"
         if (preg_match('#^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[A-Z]{0,4}#', $content)) {
             $content = strtotime($content);
         }
+
+        $printXml = false;
+        $printBytes = false;
+        $printText = false;
 
         if (is_numeric($content) && strlen(trim($content)) <= 13) {
             //unix timestamp
@@ -223,6 +228,16 @@ if (isset($_POST['content'])) {
                 // encoded XML
                 $content = htmlspecialchars_decode($content);
             }
+            if (str_contains($content, '<') && str_contains($content, '>')) {
+                $printXml = true;
+            } elseif (!mb_check_encoding($content, 'UTF-8')) {
+                $printBytes = true;
+            } else {
+                $printText = true;
+            }
+        }
+
+        if ($printXml) {
             $descriptorspec = array(
                 0 => array('pipe', 'r'),//stdin
                 1 => array('pipe', 'w'),//stdout
@@ -259,9 +274,46 @@ if (isset($_POST['content'])) {
 
             echo '<pre>' . $geshi->parse_code() . '</pre>';
             echo 'Size: ' . number_format(strlen($content) / 1024, 2) . 'kiB';
+
+        } elseif ($printBytes) {
+            $descriptorspec = array(
+                0 => array('pipe', 'r'),//stdin
+                1 => array('pipe', 'w'),//stdout
+                2 => array('pipe', 'w') //stderr
+            );
+            $process = proc_open('hexdump -C', $descriptorspec, $pipes);
+            if (!is_resource($process)) {
+                die(
+                    '<div class="alert alert-error">'
+                    . 'Cannot open process to execute xmllint'
+                    . '</div>'
+                );
+            }
+
+            fwrite($pipes[0], $content);
+            fclose($pipes[0]);
+
+            $nice = stream_get_contents($pipes[1]);
+            fclose($pipes[1]);
+
+            $errors = stream_get_contents($pipes[2]);
+            fclose($pipes[2]);
+
+            $retval = proc_close($process);
+            if ($retval != 0) {
+                echo '<div style="border:1px solid red;">Error> ' . htmlspecialchars($errors) . '</div>';
+            }
+
+            echo "<h2>binary data</h2>\n";
+            echo '<pre>' . htmlentities($nice, ENT_DISALLOWED) . '</pre>';
+            echo 'Size: ' . number_format(strlen($content) / 1024, 2) . 'kiB';
+
+        } elseif ($printText) {
+            echo "<h2>text</h2>\n";
+            echo '<pre>' . htmlspecialchars($content) . '</pre>';
         }
 
-        echo '<hr/>';
+        echo "\n<hr/>\n";
         if (strpos($nice, ']]>') === false) {
             $encoded = '<![CDATA[' . $nice . ']]>';
         } else {
