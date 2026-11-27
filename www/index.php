@@ -34,6 +34,14 @@ if (isset($_POST['content'])) {
             );
         }
 
+        //base64 encoded
+        if (preg_match('#[A-Za-z0-9+/]+=*#', trim($content))) {
+            $content = base64_decode($content);
+            echo "<h2>base64</h2>\n";
+            echo '<pre>' . htmlspecialchars($content) . '</pre>';
+        }
+
+        //datetime "YYYY-MM-DDTHH:ii:ssZ"
         if (preg_match('#^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[A-Z]{0,4}#', $content)) {
             $content = strtotime($content);
         }
