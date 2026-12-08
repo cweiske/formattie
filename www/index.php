@@ -184,10 +184,10 @@ if (isset($_POST['content'])) {
                 }
             }
 
-        } else if (str_starts_with($content, 'SELECT')
-            || str_starts_with($content, 'DELETE')
-            || str_starts_with($content, 'INSERT')
-            || str_starts_with($content, 'UPDATE')
+        } else if (str_starts_with($content, 'SELECT') || str_starts_with($content, 'select ')
+            || str_starts_with($content, 'DELETE') || str_starts_with($content, 'delete ')
+            || str_starts_with($content, 'INSERT') || str_starts_with($content, 'insert ')
+            || str_starts_with($content, 'UPDATE') || str_starts_with($content, 'update ')
         ) {
             //SQL
             require_once __DIR__ . '/../vendor/autoload.php';
